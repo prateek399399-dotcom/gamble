@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3efe6">
+  <title>Lucky 101 — A little game of chance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="Lucky 101 home">
+        <span class="wordmark-mark">L</span>
+        <span>LUCKY <b>101</b></span>
+      </a>
+      <div class="header-note"><span class="live-dot"></span> A LITTLE GAME OF CHANCE</div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="intro-copy">
+          <p class="kicker">GATHER ROUND</p>
+          <h1>Pick a number.<br><em>Leave it to luck.</em></h1>
+          <p class="intro-text">
+            A simple guessing game for a few friends. Everyone picks a number
+            between 0 and 100. One number gets drawn. That’s the whole game.
+          </p>
+          <div class="how-it-works">
+            <div class="step"><span>01</span><p>Add your players</p></div>
+            <div class="step"><span>02</span><p>Choose a number</p></div>
+            <div class="step"><span>03</span><p>See who got lucky</p></div>
+          </div>
+        </div>
+
+        <div class="number-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="number-disc">
+            <span class="disc-label">THE DRAW</span>
+            <strong>?</strong>
+            <span class="disc-caption">0 — 100</span>
+          </div>
+          <span class="spark spark-a">✳</span>
+          <span class="spark spark-b">·</span>
+          <span class="art-note">No skill required.<br>Just a little luck.</span>
+        </div>
+      </section>
+
+      <section class="game-area">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">THE NEXT ROUND</p>
+            <h2>Who’s playing?</h2>
+          </div>
+          <p class="player-limit">UP TO FOUR PLAYERS</p>
+        </div>
+
+        {% if error %}
+          <div class="notice" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" id="game-form">
+          <div id="players">
+            <article class="player-row">
+              <div class="player-number">01</div>
+              <div class="player-fields">
+                <label>
+                  <span>PLAYER NAME</span>
+                  <input name="player_name" type="text" maxlength="24"
+                         placeholder="What should we call you?" autocomplete="off" required>
+                </label>
+                <label>
+                  <span>YOUR NUMBER</span>
+                  <input name="guess" type="number" min="0" max="100"
+                         placeholder="0–100" inputmode="numeric" required>
+                </label>
+                <label>
+                  <span>BET (₹)</span>
+                  <input name="bet" type="number" min="0.01" step="0.01"
+                         placeholder="100" inputmode="decimal" required>
+                </label>
+              </div>
+              <button class="remove-player" type="button" aria-label="Remove player" hidden>×</button>
+            </article>
+          </div>
+
+          <div class="form-bottom">
+            <button class="add-player" type="button" id="add-player">＋ <span>Add another player</span></button>
+            <button class="draw-button" type="submit">Draw the number <span>↗</span></button>
+          </div>
+        </form>
+
+        <p class="fine-print">
+          Numbers are drawn at random. This is a play-money simulation only;
+          the site does not collect or transfer money.
+        </p>
+      </section>
+
+      {% if results %}
+      <section class="results" aria-live="polite">
+        <div class="results-heading">
+          <div>
+            <p class="kicker">AND THE NUMBER IS</p>
+            <h2>We have a result.</h2>
+          </div>
+          <div class="winning-number">{{ results.winning_number }}</div>
+        </div>
+
+        <div class="pot-line">
+          <div><span>TOTAL POT</span><strong>₹{{ "%.2f"|format(results.total_pool) }}</strong></div>
+          <div><span>PAYOUT PER WINNER</span><strong>₹{{ "%.2f"|format(results.payout_per_winner) }}</strong></div>
+        </div>
+
+        <div class="result-list">
+          {% for player in results.players %}
+          <div class="result-player {{ 'is-winner' if player.won else '' }}">
+            <div class="result-name">
+              <span class="result-mark">{{ '✓' if player.won else '—' }}</span>
+              <div><strong>{{ player.name }}</strong><small>Picked {{ player.guess }}</small></div>
+            </div>
+            <div class="result-status">
+              {% if player.won %}
+                <strong>Winner · ₹{{ "%.2f"|format(player.payout) }}</strong>
+                <small>Nice guess.</small>
+              {% else %}
+                <strong>Not this time</strong>
+                <small>Better luck next round.</small>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <a class="new-round" href="/">Start a new round <span>↻</span></a>
+        <p class="fine-print result-note">
+          The original payout rule is retained: each correct guess receives
+          the total amount bet divided by the number of players.
+        </p>
+      </section>
+      {% endif %}
+    </main>
+
+    <footer class="site-footer">
+      <span>LUCKY 101</span>
+      <span>MADE FOR FRIENDLY GAME NIGHTS</span>
+      <span>NO REAL-MONEY PAYMENTS</span>
+    </footer>
+  </div>
+
+  <script>
+    const playerList = document.getElementById("players");
+    const addPlayerButton = document.getElementById("add-player");
+    const maxPlayers = 4;
+
+    function refreshPlayerRows() {
+      const rows = [...playerList.querySelectorAll(".player-row")];
+      addPlayerButton.disabled = rows.length >= maxPlayers;
+
+      rows.forEach((row, index) => {
+        row.querySelector(".player-number").textContent =
+          String(index + 1).padStart(2, "0");
+        row.querySelector(".remove-player").hidden = rows.length === 1;
+      });
+    }
+
+    addPlayerButton.addEventListener("click", () => {
+      if (playerList.querySelectorAll(".player-row").length >= maxPlayers) return;
+
+      const row = document.createElement("article");
+      row.className = "player-row";
+      row.innerHTML = `
+        <div class="player-number"></div>
+        <div class="player-fields">
+          <label>
+            <span>PLAYER NAME</span>
+            <input name="player_name" type="text" maxlength="24"
+                   placeholder="What should we call you?" autocomplete="off" required>
+          </label>
+          <label>
+            <span>YOUR NUMBER</span>
+            <input name="guess" type="number" min="0" max="100"
+                   placeholder="0–100" inputmode="numeric" required>
+          </label>
+          <label>
+            <span>BET (₹)</span>
+            <input name="bet" type="number" min="0.01" step="0.01"
+                   placeholder="100" inputmode="decimal" required>
+          </label>
+        </div>
+        <button class="remove-player" type="button" aria-label="Remove player">×</button>`;
+      playerList.appendChild(row);
+      refreshPlayerRows();
+      row.querySelector('input[name="player_name"]').focus();
+    });
+
+    playerList.addEventListener("click", (event) => {
+      if (event.target.classList.contains("remove-player")) {
+        event.target.closest(".player-row").remove();
+        refreshPlayerRows();
+      }
+    });
+
+    refreshPlayerRows();
+  </script>
+</body>
+</html>
